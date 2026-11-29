@@ -205,16 +205,20 @@ export function buildCoupledLineModel(circuitJson: readonly unknown[], configura
 }
 
 function rectangleBounds(pour: RecordValue): [number, number, number, number] {
-  if (pour.shape === "rect" && (pour.rotation === undefined || close(number(pour.rotation, "pour rotation") % 180, 0))) {
-    const center = object(pour.center, "Missing pour center"), x = number(center.x, "pour x"), y = number(center.y, "pour y"), width = number(pour.width, "pour width", true), height = number(pour.height, "pour height", true)
-    return [x - width / 2, x + width / 2, y - height / 2, y + height / 2]
+  if (pour.shape === "rect") {
+    const rotation = pour.rotation === undefined ? 0 : number(pour.rotation, "pour rotation"), turns = Math.round(rotation / 90)
+    if (!close(rotation, turns * 90)) fail("unsupported_geometry", "Ground plane must be one rectangle with four straight edges")
+    const center = object(pour.center, "Missing pour center"), x = number(center.x, "pour x"), y = number(center.y, "pour y"), w = number(pour.width, "pour width", true), h = number(pour.height, "pour height", true)
+    const spanX = Math.abs(turns) % 2 === 1 ? h : w, spanY = Math.abs(turns) % 2 === 1 ? w : h
+    return [x - spanX / 2, x + spanX / 2, y - spanY / 2, y + spanY / 2]
   }
   const brep = pour.shape === "brep" ? object(pour.brep_shape, "Missing brep_shape") : undefined
   if (brep && (!Array.isArray(brep.inner_rings) || brep.inner_rings.length)) fail("unsupported_geometry", "Ground plane holes are unsupported")
   const points = pour.shape === "polygon" ? array(pour.points, "plane points") : brep ? array(object(brep.outer_ring, "Missing outer ring").vertices, "ground vertices") : []
   if (points.length !== 4 || points.some((p) => p.bulge !== undefined && p.bulge !== 0)) fail("unsupported_geometry", "Ground plane must be one rectangle with four straight edges")
   const xs = [...new Set(points.map((p) => number(p.x, "plane x")))], ys = [...new Set(points.map((p) => number(p.y, "plane y")))]
-  if (xs.length !== 2 || ys.length !== 2 || points.some((p, i) => { const next = points[(i + 1) % 4]; return (p.x === next.x) === (p.y === next.y) })) fail("unsupported_geometry", "Ground rectangle edges must close without crossing")
+  const retracedDiagonal = (points[0].x === points[2].x && points[0].y === points[2].y) || (points[1].x === points[3].x && points[1].y === points[3].y)
+  if (xs.length !== 2 || ys.length !== 2 || retracedDiagonal || points.some((p, i) => { const next = points[(i + 1) % 4]; return (p.x === next.x) === (p.y === next.y) })) fail("unsupported_geometry", "Ground rectangle edges must close without crossing")
   return [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
 }
 
