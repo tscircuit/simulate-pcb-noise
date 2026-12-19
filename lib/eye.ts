@@ -185,7 +185,7 @@ export function analyzeEye(waveform: Waveform, options: EyeOptions): EyeAnalysis
       for (let x = 0; x < timeBins; x++) {
         const relativeTime = -ui + (x + 0.5) * 2 * ui / timeBins
         const value = interpolateWaveform(waveform, center + relativeTime, times, maxGap)
-        const y = Math.min(voltageBins - 1, Math.floor((value - minVoltage) * voltageBins / (maxVoltage - minVoltage)))
+        const y = Math.max(0, Math.min(voltageBins - 1, Math.floor((value - minVoltage) * voltageBins / (maxVoltage - minVoltage))))
         counts[y * timeBins + x]!++
       }
     }

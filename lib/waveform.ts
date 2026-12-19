@@ -124,8 +124,14 @@ export function interpolateWaveform(
     times[next]! - times[next - 1]! > max_gap_s * (1 + 1e-9)) {
     throw new Error("Interpolation would bridge missing samples or a waveform gap")
   }
+  const before = waveform.values[next - 1]!
+  const after = waveform.values[next]!
+  if (before === after) return before
   const fraction = (time_s - times[next - 1]!) / (times[next]! - times[next - 1]!)
-  return waveform.values[next - 1]! * (1 - fraction) + waveform.values[next]! * fraction
+  const interpolated = before + (after - before) * fraction
+  const lo = Math.min(before, after)
+  const hi = Math.max(before, after)
+  return Math.min(hi, Math.max(lo, interpolated))
 }
 
 export function thresholdCrossings(
